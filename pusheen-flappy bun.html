@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pusheen Flappy Bird 💕</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;700&display=swap');
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    font-family: 'Nunito', sans-serif;
+    background: #ffb6c1;
+    overflow: hidden;
+    height: 100vh; width: 100vw;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  /* ── HEARTS BG ── */
+  #heartsBg {
+    position: fixed; inset: 0;
+    pointer-events: none; overflow: hidden; z-index: 0;
+  }
+  .heart {
+    position: absolute; animation: rise linear infinite; opacity: 0.35;
+  }
+  @keyframes rise {
+    0%   { transform: translateY(105vh); opacity: 0.5; }
+    100% { transform: translateY(-80px);  opacity: 0;   }
+  }
+
+  /* ── FIREWALL ── */
+  #firewall {
+    position: fixed; inset: 0; z-index: 50;
+    background: linear-gradient(135deg, #ff85a1, #ffb6c1, #ffd6e0);
+    display: flex; align-items: center; justify-content: center;
+    transition: opacity 0.5s;
+  }
+  .fw-card {
+    background: rgba(255,255,255,0.92);
+    border-radius: 28px;
+    padding: 44px 48px 36px;
+    text-align: center;
+    box-shadow: 0 16px 48px rgba(200,60,120,0.22);
+    max-width: 400px; width: 90%;
+    border: 2px solid rgba(255,150,180,0.4);
+  }
+  .pusheen-emoji {
+    font-size: 80px; display: block; margin-bottom: 8px;
+    animation: bob 2.6s ease-in-out infinite;
+  }
+  @keyframes bob { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-10px)} }
+  .fw-h1 {
+    font-family:'Fredoka One',cursive; font-size:2rem;
+    color:#d63070; margin-bottom:4px;
+  }
+  .fw-sub { font-size:.9rem; color:#b0608a; font-weight:700; margin-bottom:10px; }
+  .fw-question {
+    font-family:'Fredoka One',cursive; font-size:1.55rem;
+    color:#d63070; margin-bottom:26px;
+  }
+  .fw-btns { display:flex; gap:14px; justify-content:center; }
+  .btn-yes, .btn-no {
+    font-family:'Fredoka One',cursive; font-size:1.2rem;
+    padding:12px 32px; border:none; border-radius:50px; cursor:pointer;
+    transition: transform .15s, box-shadow .15s;
+  }
+  .btn-yes {
+    background: linear-gradient(135deg,#ff6b9d,#d63070);
+    color:#fff; box-shadow: 0 5px 18px rgba(214,48,112,.4);
+  }
+  .btn-yes:hover { transform:scale(1.08); }
+  .btn-no {
+    background:#f0f0f0; color:#aaa;
+    box-shadow: 0 3px 10px rgba(0,0,0,.08);
+  }
+  .btn-no:hover { background:#e4e4e4; }
+  #fwMsg {
+    margin-top:18px; font-size:.95rem; font-weight:700;
+    color:#d63070; min-height:24px;
+  }
+  @keyframes wiggle {
+    0%,100%{transform:translateX(0)}
+    25%{transform:translateX(-6px)}
+    75%{transform:translateX(6px)}
+  }
+
+  /* ── GAME ── */
+  #gameWrap {
+    display: none;
+    position: fixed; inset: 0; z-index: 10;
+    flex-direction: column; align-items: center; justify-content: center;
+    background: #ffb6c1;
+  }
+  #scoreBar {
+    font-family:'Fredoka One',cursive; font-size:1.4rem;
+    color:#fff; text-shadow:0 2px 6px rgba(160,40,90,.5);
+    margin-bottom:10px;
+  }
+  #canvasWrap { position:relative; }
+  canvas { display:block; border-radius:18px; box-shadow:0 8px 32px rgba(160,40,90,.3); }
+
+  /* overlay sits on top of canvas */
+  #overlay {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 18px;
+  }
+  #overlay.hidden { display:none; }
+  .ov-card {
+    background: rgba(255,255,255,.92);
+    border-radius: 22px;
+    padding: 32px 40px;
+    text-align: center;
+    box-shadow: 0 8px 32px rgba(200,50,120,.22);
+    border: 2px solid rgba(255,150,180,.35);
+  }
+  .ov-icon { font-size:54px; margin-bottom:4px; }
+  .ov-title { font-family:'Fredoka One',cursive; font-size:1.8rem; color:#d63070; margin-bottom:6px; }
+  .ov-sub   { font-size:.9rem; color:#b0608a; font-weight:700; margin-bottom:18px; }
+  .btn-play {
+    font-family:'Fredoka One',cursive; font-size:1.1rem;
+    padding:11px 28px;
+    background: linear-gradient(135deg,#ff6b9d,#d63070);
+    color:#fff; border:none; border-radius:50px; cursor:pointer;
+    box-shadow: 0 5px 18px rgba(214,48,112,.4);
+    transition: transform .15s;
+  }
+  .btn-play:hover { transform:scale(1.07); }
+</style>
+</head>
+<body>
+
+<div id="heartsBg"></div>
+
+<!-- FIREWALL -->
+<div id="firewall">
+  <div class="fw-card">
+    <span class="pusheen-emoji">🐱</span>
+    <h1 class="fw-h1">Access Required 💕</h1>
+    <p class="fw-sub">Answer truthfully to enter...</p>
+    <p class="fw-question">Do you love Mihai? 🌸</p>
+    <div class="fw-btns">
+      <button class="btn-yes" id="btnYes">Yes 💖</button>
+      <button class="btn-no"  id="btnNo">No 😶</button>
+    </div>
+    <div id="fwMsg"></div>
+  </div>
+</div>
+
+<!-- GAME -->
+<div id="gameWrap">
+  <div id="scoreBar">Score: <span id="scoreVal">0</span> 🌸</div>
+  <div id="canvasWrap">
+    <canvas id="gameCanvas"></canvas>
+    <div id="overlay">
+      <div class="ov-card">
+        <div class="ov-icon">🐱</div>
+        <div class="ov-title">Pusheen Flies!</div>
+        <div class="ov-sub">Click / Tap / Space to flap</div>
+        <button class="btn-play" id="btnStart">Let's Go! 💕</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ── FLOATING HEARTS ── */
+(function(){
+  const bg = document.getElementById('heartsBg');
+  const emojis = ['💕','🌸','💗','🌷','💖','✨'];
+  for (let i=0; i<18; i++){
+    const d = document.createElement('div');
+    d.className = 'heart';
+    d.textContent = emojis[i % emojis.length];
+    d.style.left = (Math.random()*100) + 'vw';
+    d.style.fontSize = (12 + Math.random()*16) + 'px';
+    d.style.animationDuration = (5 + Math.random()*7) + 's';
+    d.style.animationDelay   = (Math.random()*7) + 's';
+    bg.appendChild(d);
+  }
+})();
+
+/* ── FIREWALL ── */
+const noMsgs = [
+  'Try again! 🌸','Are you sure? 😢','Really?? 💔','Come on... 🐱',
+  'Pusheen is sad 😿','Pretty please? 💕','You can do it! 💪',
+  'Mihai deserves love! 💗','OK fine... try again! 🙃'
+];
+let noCount = 0;
+
+document.getElementById('btnYes').onclick = function(){
+  const fw = document.getElementById('firewall');
+  fw.style.opacity = '0';
+  fw.style.pointerEvents = 'none';
+  setTimeout(()=>{
+    fw.style.display = 'none';
+    document.getElementById('gameWrap').style.display = 'flex';
+    initGame();
+  }, 500);
+};
+
+document.getElementById('btnNo').onclick = function(){
+  const msg = document.getElementById('fwMsg');
+  msg.textContent = noMsgs[Math.min(noCount, noMsgs.length-1)];
+  noCount++;
+  msg.style.animation = 'none';
+  void msg.offsetWidth;
+  msg.style.animation = 'wiggle .4s ease-in-out';
+};
+
+/* ── GAME ── */
+const canvas = document.getElementById('gameCanvas');
+const ctx    = canvas.getContext('2d');
+const overlay = document.getElementById('overlay');
+
+const GRAVITY = 0.22;
+const FLAP_V  = -5.5;
+const PIPE_W  = 60;
+const PIPE_GAP= 185;
+const PIPE_SPD= 1.6;
+const PIPE_INT= 130;  // frames between pipes
+const BIRD_R  = 22;   // collision radius
+
+let W, H, groundY;
+let bird, pipes, score, frame, raf, running;
+
+function initGame(){
+  W = canvas.width  = Math.min(window.innerWidth  - 24, 460);
+  H = canvas.height = Math.min(window.innerHeight - 90, 660);
+  groundY = H - 55;
+  showStart();
+}
+
+function showStart(){
+  running = false;
+  overlay.classList.remove('hidden');
+  overlay.innerHTML = `
+    <div class="ov-card">
+      <div class="ov-icon">🐱</div>
+      <div class="ov-title">Pusheen Flies!</div>
+      <div class="ov-sub">Click · Tap · Space to flap</div>
+      <button class="btn-play" id="btnStart">Let's Go! 💕</button>
+    </div>`;
+  document.getElementById('btnStart').onclick = beginGame;
+}
+
+function showDead(){
+  running = false;
+  overlay.classList.remove('hidden');
+  overlay.innerHTML = `
+    <div class="ov-card">
+      <div class="ov-icon">😿</div>
+      <div class="ov-title">Oops!</div>
+      <div class="ov-sub">Score: ${score} 🌸<br>Pusheen bumped into something!</div>
+      <button class="btn-play" id="btnStart">Try Again 💕</button>
+    </div>`;
+  document.getElementById('btnStart').onclick = beginGame;
+}
+
+function beginGame(){
+  overlay.classList.add('hidden');
+  bird  = { x: W*0.25, y: H*0.42, vy: 0 };
+  pipes = [];
+  score = 0;
+  frame = 0;
+  document.getElementById('scoreVal').textContent = '0';
+  running = true;
+  if (raf) cancelAnimationFrame(raf);
+  loop();
+}
+
+function flap(){
+  if (!running) return;
+  bird.vy = FLAP_V;
+}
+
+/* input */
+document.addEventListener('keydown', e => { if(e.code==='Space'){ e.preventDefault(); flap(); } });
+canvas.addEventListener('click',      ()=> flap());
+canvas.addEventListener('touchstart', e => { e.preventDefault(); flap(); }, {passive:false});
+
+/* ── DRAW PUSHEEN ── */
+function drawPusheen(x, y, angle){
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  const s = BIRD_R; // radius
+
+  // body
+  ctx.fillStyle = '#d8d8d8';
+  ctx.beginPath();
+  ctx.ellipse(0, s*0.18, s*0.9, s*0.75, 0, 0, Math.PI*2);
+  ctx.fill();
+
+  // tail
+  ctx.fillStyle = '#c4c4c4';
+  ctx.beginPath();
+  ctx.ellipse(s*0.85, s*0.35, s*0.32, s*0.17, 0.5, 0, Math.PI*2);
+  ctx.fill();
+
+  // head
+  ctx.fillStyle = '#d8d8d8';
+  ctx.beginPath();
+  ctx.arc(0, -s*0.12, s*0.7, 0, Math.PI*2);
+  ctx.fill();
+
+  // ears
+  ctx.fillStyle = '#c4c4c4';
+  [[-1,1],[1,1]].forEach(([dir])=>{
+    ctx.beginPath();
+    ctx.moveTo(dir*s*0.18, -s*0.68);
+    ctx.lineTo(dir*s*0.38, -s*1.02);
+    ctx.lineTo(dir*s*0.58, -s*0.68);
+    ctx.closePath(); ctx.fill();
+  });
+
+  // inner ears
+  ctx.fillStyle = '#f0b8cc';
+  [[-1,1],[1,1]].forEach(([dir])=>{
+    ctx.beginPath();
+    ctx.moveTo(dir*s*0.22, -s*0.70);
+    ctx.lineTo(dir*s*0.38, -s*0.96);
+    ctx.lineTo(dir*s*0.52, -s*0.70);
+    ctx.closePath(); ctx.fill();
+  });
+
+  // head stripes
+  ctx.strokeStyle='#b8b8b8'; ctx.lineWidth=1.4; ctx.lineCap='round';
+  [-0.2,0,0.2].forEach(ox=>{
+    ctx.beginPath();
+    ctx.moveTo(ox*s, -s*0.75);
+    ctx.lineTo(ox*s*0.9, -s*0.55);
+    ctx.stroke();
+  });
+
+  // eyes (cute half-moon)
+  ctx.fillStyle='#333';
+  [-0.28, 0.28].forEach(ex=>{
+    ctx.beginPath();
+    ctx.ellipse(ex*s, -s*0.22, s*0.13, s*0.1, 0, 0, Math.PI*2);
+    ctx.fill();
+  });
+  // eye shine
+  ctx.fillStyle='#fff';
+  [-0.22, 0.34].forEach(ex=>{
+    ctx.beginPath();
+    ctx.arc(ex*s, -s*0.26, s*0.05, 0, Math.PI*2);
+    ctx.fill();
+  });
+
+  // nose
+  ctx.fillStyle='#e8a0b4';
+  ctx.beginPath();
+  ctx.arc(0, -s*0.07, s*0.07, 0, Math.PI*2);
+  ctx.fill();
+
+  // mouth
+  ctx.strokeStyle='#aaa'; ctx.lineWidth=1.2;
+  ctx.beginPath(); ctx.moveTo(0,-s*0.01);
+  ctx.quadraticCurveTo(-s*0.13, s*0.09, -s*0.24, s*0.04); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0,-s*0.01);
+  ctx.quadraticCurveTo( s*0.13, s*0.09,  s*0.24, s*0.04); ctx.stroke();
+
+  // whiskers
+  ctx.strokeStyle='#ccc'; ctx.lineWidth=1;
+  [-1,1].forEach(side=>{
+    [-0.14,0,0.14].forEach(wy=>{
+      ctx.beginPath();
+      ctx.moveTo(side*s*0.08, wy*s);
+      ctx.lineTo(side*s*0.78, wy*s+side*s*0.04);
+      ctx.stroke();
+    });
+  });
+
+  ctx.restore();
+}
+
+/* ── DRAW PIPE (no roundRect) ── */
+function rect(x,y,w,h){ ctx.fillRect(x,y,w,h); }
+
+function drawPipe(p){
+  // gradient
+  const g = ctx.createLinearGradient(p.x,0,p.x+PIPE_W,0);
+  g.addColorStop(0,'#c02060');
+  g.addColorStop(0.45,'#ff85a1');
+  g.addColorStop(1,'#b01858');
+  ctx.fillStyle = g;
+
+  // top pipe body
+  rect(p.x, 0, PIPE_W, p.top);
+  // top cap
+  ctx.fillStyle='#ff6b9d';
+  rect(p.x-5, p.top-18, PIPE_W+10, 18);
+
+  // bottom pipe body
+  ctx.fillStyle = g;
+  rect(p.x, p.top+PIPE_GAP, PIPE_W, H-(p.top+PIPE_GAP));
+  // bottom cap
+  ctx.fillStyle='#ff6b9d';
+  rect(p.x-5, p.top+PIPE_GAP, PIPE_W+10, 18);
+
+  // hearts
+  ctx.font='13px serif';
+  ctx.fillText('💕', p.x+14, p.top-26);
+  ctx.fillText('💕', p.x+14, p.top+PIPE_GAP+32);
+}
+
+/* ── BACKGROUND ── */
+let cloudX = [60,170,310,410];
+function drawBg(){
+  // sky
+  const g = ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'#ffb0c8');
+  g.addColorStop(0.65,'#ffd6e0');
+  g.addColorStop(1,'#ffe4ee');
+  ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+
+  // scrolling clouds
+  cloudX = cloudX.map(cx => (cx - 0.4 + W) % (W+120) - 60);
+  ctx.fillStyle='rgba(255,255,255,0.6)';
+  cloudX.forEach((cx,i)=>{
+    const cy = [70,45,90,55][i];
+    const r  = [46,32,40,28][i];
+    [0, r*0.75, -r*0.65].forEach((dx,j)=>{
+      ctx.beginPath();
+      ctx.arc(cx+dx, cy + j*6, r*(1-j*0.25), 0, Math.PI*2);
+      ctx.fill();
+    });
+  });
+
+  // ground
+  ctx.fillStyle='#f4a0bc'; ctx.fillRect(0,groundY,W,H-groundY);
+  ctx.fillStyle='#e880a8'; ctx.fillRect(0,groundY,W,7);
+  ctx.font='16px serif';
+  for(let fx=10;fx<W;fx+=38) ctx.fillText('🌸',fx,H-24);
+}
+
+/* ── LOOP ── */
+function loop(){
+  ctx.clearRect(0,0,W,H);
+  drawBg();
+
+  if(!running){ raf=requestAnimationFrame(loop); return; }
+
+  frame++;
+
+  // physics
+  bird.vy += GRAVITY;
+  if(bird.vy > 7) bird.vy = 7;
+  bird.y  += bird.vy;
+  const angle = Math.max(-0.45, Math.min(1.1, bird.vy*0.06));
+
+  // spawn
+  if(frame % PIPE_INT === 0){
+    const minT = 55, maxT = groundY - PIPE_GAP - 55;
+    pipes.push({ x:W, top: minT + Math.random()*(maxT-minT), scored:false });
+  }
+
+  // move pipes & score
+  pipes.forEach(p=>{
+    p.x -= PIPE_SPD;
+    if(!p.scored && p.x+PIPE_W < bird.x){
+      p.scored=true; score++;
+      document.getElementById('scoreVal').textContent=score;
+    }
+  });
+  pipes = pipes.filter(p=>p.x+PIPE_W > -10);
+
+  drawPipes();
+  drawPusheen(bird.x, bird.y, angle);
+
+  // ceiling / ground collision
+  if(bird.y - BIRD_R < 0 || bird.y + BIRD_R > groundY){
+    showDead(); return;
+  }
+
+  // pipe collision
+  for(const p of pipes){
+    if(bird.x+BIRD_R-4 > p.x && bird.x-BIRD_R+4 < p.x+PIPE_W){
+      if(bird.y-BIRD_R+4 < p.top || bird.y+BIRD_R-4 > p.top+PIPE_GAP){
+        showDead(); return;
+      }
+    }
+  }
+
+  raf = requestAnimationFrame(loop);
+}
+
+function drawPipes(){ pipes.forEach(drawPipe); }
+
+window.addEventListener('resize', ()=>{
+  if(document.getElementById('gameWrap').style.display!=='none') initGame();
+});
+</script>
+</body>
+</html>
